@@ -887,7 +887,7 @@ scoring math (§11 I-09), never in the live game.
 | **1** | Cargo project, layer-shell surface, render loop, frame callbacks | Gradient/textured surface on Hyprland background, `--headless` PNG works, correct at 125% fractional scale | ✅ **DONE (2026-11-12, Hyprland 0.57.1)** — gradient live at 100 % (~27.4 fps @ 30 cap, 165 Hz output); test card sharp at 100 % AND 125 %; headless PNG confirmed; probes on an empty workspace: pointer enter/buttons, relative deltas (4596), sustained keys (65) — Q-1/Q-2/Q-6 PASS (D-28; D-27 superseded). 2 live render bugs fixed en route (D-26, frame-gate mix-up). §3.6 budgets: visible 0.7–1.0 % of one core across all runs (≤ 2 % — PASS), RAM 53 MB engine-only (≤ 150 MB — PASS), cold start ~0.3 s (≤ 2 s — PASS), occluded ≈ visible ≈ 1 % — the "~0 % free pause" is falsified on Hyprland 0.57.1 (D-29/Q-7; callbacks keep flowing under verified true fullscreen); real pause duty → phase 7 mode switch. |
 | **2** | Audio engine: cpal callback, clock, decode cache, mixer, universal offset | Wallpaper animation synced to music; pause/rebase correct; degraded wall-clock path tested | ✅ **DONE (2026-11-12, run 2 at commit 851e68b): dev/validate-phase2.sh = 14/14.** Music sync (user y) and degraded amber band (user y). Q-8 answered: stream `rate=44100 channels=2` — the file's native rate accepted (mono source duplicated to stereo), clock counts the file's samples. §5.2 cache: miss→hit verified, entries under `~/.cache/hyprbeat/decoded/<sha256>.f32` (layout bug fixed en route: `cache_path` had written at the cache root, so the script's wipe never took effect). Pause/rebase: freeze at 1931 ms, final 4933 (expected ≈4931). D-37 live: `buffer=fixed-256`, observed callback period 1.33 ms (was 32 ms device default). §3.6: tap→mixed p50 0.64 / p95 1.27 ms; tap→sound p50 1.98 / p95 2.60 ms (≤ 25 ms — PASS, Q-9 estimate); tap→flash p50 13.31 / p95 35.06 ms. Benches: mix 512-frame stereo 2.15 µs (0.16 % of the 1.33 ms period); clock time_ms 1.75 ns; pause+resume 5.02 ns; resample 10 s stereo 44.1k→48k 30.8 ms (one-shot, off-RT). En-route fixes: D-37/D-38 script greps, E0382 in `build_stream` (D-39), cache layout. Optional spot checks (cold start ≤ 2 s, RSS ≤ 150 MB, CPU ≤ 2 %) closed 2026-11-13 (warm-up run; numbers + caveat in close-out) |
 | **3** | `.osz`/`.osu` parse, golden tests, library index, hash dedup | Map loads; circles+timing visible on timeline (visualizer) | ✅ **DONE (user ruling 2026-11-21 — ≈200 MB RSS accepted over the 150 MB budget; open items stay listed and carried)** — session 1 (2026-11-14): parser (`31e6175`, D-40) + golden corpus (`5c61c05`) landed. Session 2 (2026-11-15): D-41 ruled (REFERENCE, §9) + library index landed (`a579ca1`: XDG dirs I-07, `index.json` D-13 v1, SHA-256 dedup, D-41 reference + dangling repair; serde/serde_json pulled forward per §4) + refactor commit A `24707a1` (`refactor: clippy fixes for rust-version 1.88`: `rust-version` 1.85→1.88 ahead of `zip 9.6`'s MSRV floor + the 10 clippy hits at 1.88 fixed as 8 behavior-preserving rewrites; applied on the dev machine — gates green, 128 tests, Wayland smoke pass) + commit 4 = `.osz` zip import library (`src/beatmap/import.rs` + D-42 replace-on-update in `osz.rs`: allowlist filter, set-id routing, unsubmitted `unsubmitted/<hash8>` dirs, fail-before-write caps — D-43/D-44; `zip 9.6`; committed `f4d1cb7` and PUSHED — dev-machine gates green, 143 tests). Session 3 (2026-11-15): commit 5 = import CLI (`--import PATH`/`--library-root DIR` + `run_cli` + D-38 log/exit contract) + `dev/validate-phase3-import.sh` (22 synthetic checks green in the producing sandbox against a clone of `f4d1cb7`; real-specimen section rides `OSZ_SPECIMEN`, Q-10) + committed fixtures (`dev/fixtures/`, generator committed — user-OK'd at the plan review); D-45 user-ruled ACCEPT (§9). Session 4 (2026-11-16): commit 6 `1192a6e` = D-45 index v2 LANDED (per-set manifests, v1-reads-as-v2, `resolve_set` loader — ahead of the visualizer) + D-37 amended (buffer default 256 → 512: one-machine capture-tap crackle finding, [REVISITABLE]) + mixer callback-size invariance test — dev-machine gates green (fmt/clippy clean, 157 tests, script 25/0/1, bench no regression: mix 512-frame 2.13 µs) + commit 7 = the docs record (CONTEXT.md only). Real-specimen validation RAN: Q-10 CLOSED (set 2536560 — script 30/0/0; synthetic 25/0/1). Next: the timeline visualizer, opened with a DESIGN ROUND (plan → user OK → code; consumes the landed D-45 loader; specimen paths stay outside the repo, I-03) → phase-3 exit validation. Session 5 (2026-11-19): the visualizer LANDED — commit a `d3abcd4` (timeline load, log, exit — the D-45 loader's first consumer; 173 tests), commit b1 `b68652e` (instanced quad pipeline + timeline scene, D-05; 180 tests), commit b2 `e7bf95b` (live + headless wiring: `--audio` override, PlainWall parked / DegradedWall + amber band, Δ-F/Δ-M; 183 tests) — dev-machine gates green at each. Commit c (this docs commit): the §7.3 ×100 correction, the §6 `--map` + D-20 phase-3-CLI-scope updates, the session-5 record + Δ registry, the committed `dev/fixtures/timeline.osz` (Δ-J) + generator change, and `dev/validate-phase3-visualizer.sh` (Δ-G — the synthetic suite + the Q-10 halves behind `OSZ_SPECIMEN`). **Phase-3 exit validation RAN 2026-11-21** — synthetic suite green; real set 1049618: cold start ≈221 ms PASS, peak RSS ≈200 MiB (VmHWM 205088 kB) vs the 150 MB budget, accepted by user ruling; AudioLeadIn live and sync accuracy still unmeasured (session-5 record). |
-| **4** | Hit detection, judgement windows, combo/HP/score, hitsounds; pointer input (`wl_pointer` + `zwp_relative_pointer_v1`, §6 `[input]`) | Fully playable circles-only map; score/Acc/HP live | **IN PROGRESS** — session 1 (2026-11-26): design round closed (plan rev C — rulings Q-A..Q-K + correction rounds). Commit a = the judgement core + unit pins (Δ-P..Δ-T + Δ-AJ — registry in the phase-4 record below), re-delivered 2026-11-27 after review round B (module path `src/game/`, rev-A point 3 boundary, fail latch — see the phase-4 record), then applied and pushed as `30f39f3` on origin/main (dev-machine gates as pasted by the user: `cargo fmt --check` clean, `cargo clippy --all-targets -- -D warnings` clean, `cargo test --lib` 207 passed — recorded there, not claimed elsewhere). Commit b = the gameplay scene (Δ-V/Δ-AD/Δ-AE + the Δ-AM pin mechanism) delivered 2026-11-27 against `30f39f3`; verified by the reviewer (hashes match, fmt/clippy clean, 219 tests, both pin frames render, test-card and timeline renders byte-identical, Δ-AM accepted) but returned for the missing rev B point 10 features — re-delivered as round 2 on 2026-11-28 (judgement feedback rings over a minimal `JudgementEvent` log in `src/game`, the centred hit-error bar + mean marker, earliest-pending-on-top draw order, two-row combo pips with the sub-10 partial rule; pin frames rendered and checked in the sandbox via lavapipe) — see the phase-4 record. Round 3 same day: the round-2 patch had been built on the WRONG base (the unformatted commit-a tree) — re-delivered against the FETCHED clone at `30f39f3` (blob hashes verified) after a 3-way port, with the user's five rulings: the false 15-fmt-hunks claim retracted and the fmt-clean delivery restored, the `manual_range_contains` lint fixed, combo pips re-ruled to units/tens rows (both full at 100+, no partials, midplay pin combo 7, HUD worst 47, MAX_INSTANCES bound 175), and Δ-AM recorded as user-accepted on the reviewer's recommendation with mine-vs-reviewer attribution — see the phase-4 record. Commits c–e pending: input pipeline + CLI stand-ins, `--play` lifecycle + hitsounds, validation script. |
+| **4** | Hit detection, judgement windows, combo/HP/score, hitsounds; pointer input (`wl_pointer` + `zwp_relative_pointer_v1`, §6 `[input]`) | Fully playable circles-only map; score/Acc/HP live | **IN PROGRESS** — session 1 (2026-11-26): design round closed (plan rev C — rulings Q-A..Q-K + correction rounds). Commit a = the judgement core + unit pins (Δ-P..Δ-T + Δ-AJ — registry in the phase-4 record below), re-delivered 2026-11-27 after review round B (module path `src/game/`, rev-A point 3 boundary, fail latch — see the phase-4 record), then applied and pushed as `30f39f3` on origin/main (dev-machine gates as pasted by the user: `cargo fmt --check` clean, `cargo clippy --all-targets -- -D warnings` clean, `cargo test --lib` 207 passed — recorded there, not claimed elsewhere). Commit b = the gameplay scene (Δ-V/Δ-AD/Δ-AE + the Δ-AM pin mechanism) delivered 2026-11-27 against `30f39f3`; verified by the reviewer (hashes match, fmt/clippy clean, 219 tests, both pin frames render, test-card and timeline renders byte-identical, Δ-AM accepted) but returned for the missing rev B point 10 features — re-delivered as round 2 on 2026-11-28 (judgement feedback rings over a minimal `JudgementEvent` log in `src/game`, the centred hit-error bar + mean marker, earliest-pending-on-top draw order, two-row combo pips with the sub-10 partial rule; pin frames rendered and checked in the sandbox via lavapipe) — see the phase-4 record. Round 3 same day: the round-2 patch had been built on the WRONG base (the unformatted commit-a tree) — re-delivered against the FETCHED clone at `30f39f3` (blob hashes verified) after a 3-way port, with the user's five rulings: the false 15-fmt-hunks claim retracted and the fmt-clean delivery restored, the `manual_range_contains` lint fixed, combo pips re-ruled to units/tens rows (both full at 100+, no partials, midplay pin combo 7, HUD worst 47, MAX_INSTANCES bound 175), and Δ-AM recorded as user-accepted on the reviewer's recommendation with mine-vs-reviewer attribution — see the phase-4 record. Commit b pushed as `b9db348` (2026-11-28; dev machine: fmt --check clean, clippy -D warnings clean, test --lib 223 passed, both pin frames rendered). Commit c = the input translation layer + CLI stand-ins (2026-11-28 record below). Commits d–e pending: `--play` lifecycle + hitsounds, validation script. |
 | **5** | Config system (§6 exactly), presets, hot reload, CLI flags | Edit config.toml live → theme/layout changes without restart | ⬜ |
 | **6** | Sliders (§7.3), spinners, stacking, new-combo colours | A modern tech map plays correctly end-to-end | ⬜ |
 | **7** | Mode switching, autoplay bot, `hyprbeat-ctl` socket, keybind docs | Click desktop → play; focus loss → pause; demo mode visible; socket `0700` + same-uid only | ⬜ |
@@ -2049,6 +2049,120 @@ Handoff note for commit (d) (ruled by the reviewer, 2026-11-27, NOT
 for this commit): after a fail the core still counts taps and hit
 errors, so the play layer must stop sending taps once `failed()` is
 true — including when the drain inside that same `tap()` caused it.
+
+## Phase-4 session 2 (2026-11-28) — commit c: the input translation layer
+
+Delivered from a FRESH FETCH per the round-3 ruling (the recycled
+sandbox tree was not reused): `git clone
+https://github.com/schmoetyyy/hyprbeat`, `git checkout
+b9db3482f018604764f0a66aa17e1c7f60cee51e`, anchors re-verified with
+`git hash-object` (CONTEXT.md = `5126df05…`; the recycled tree's stale
+`target/` build cache was deleted for disk space only — its sources
+and the lost session's untracked `src/wayland/input.rs` leftover were
+touched by nothing and reused for nothing). Implements Δ-U, Δ-AA, Δ-AF
+and the commit-c part of Δ-AH ("startup tap-keys line + first-press
+keysym observation"; the exit summary and inert-object warn stay
+commit d per the registry row) under Δ-AJ's per-commit docs discipline.
+`src/game`, `src/audio`, `src/render` are UNTOUCHED — (c) never feeds
+taps into the core; probe.rs, latency.rs, surface.rs, headless.rs,
+main.rs, lib.rs: byte-identical to b9db3482. Files:
+
+- `src/wayland/input.rs` (new, §5's planned name) — the I-09 pure
+  translation layer: `TapSource` + `InputEvent` (press/release per
+  key/button, relative + absolute motion), the raw constants (44/45,
+  0x110/0x111), `translate_key`/`translate_button` (None = ignored),
+  `InputConfig` (the §6 stand-ins, §6 defaults), the cursor math —
+  `apply_relative` in the mandated order sensitivity → invert → clamp,
+  `apply_absolute` per §6's raw_input=false note (sensitivity AND the
+  inversions ignored — they are delta transforms — clamp still
+  applies) — and `InputPipeline` (once-per-source first-press
+  bookkeeping + cursor state; mode-gated feed: relative moves the
+  cursor only in the default mode, absolute only in
+  `--absolute-mouse`). 14 unit tests pin every mapping, every flag,
+  the transform order, the clamp boundary and the mode exclusivity.
+- `src/wayland/mod.rs` — wiring only: `App` grows `input_cfg` +
+  `input_pipeline`; `run()` builds the config from the parsed flags
+  and logs the Δ-AH startup line; `press_key`/`release_key` translate
+  by `KeyEvent::raw_code` (verified against the vendored sctk 0.21.1
+  source, `seat/keyboard/mod.rs:278` — not memory docs; likewise
+  `PointerEvent.position` `seat/pointer/mod.rs:106`, the
+  `PointerEventKind::Press{button}` arms `:121`, and
+  `RelativeMotionEvent.delta` `seat/relative_pointer.rs:43`); the
+  key first-press log observes `event.keysym` (Δ-AH: layout check);
+  `pointer_frame` calls the new `translate_pointer_events` in every
+  input mode; `relative_pointer_motion` feeds the deltas (focus-bound,
+  Δ-AK). The §14 probe report lines and the `--latency-test`
+  tap/flash path are byte-identical.
+- `src/cli.rs` — the Δ-AF flags (`--mouse-sensitivity`,
+  `--invert-horizontal`, `--invert-vertical`, `--edge-clamp`,
+  `--no-edge-clamp`, `--absolute-mouse`), validation (sensitivity
+  finite, > 0, ≤ 10; the edge-clamp pair conflicting is an ERROR —
+  the parser has no last-wins anywhere), HELP entries, and one test
+  (defaults, every knob, both pair orders, the bounds, inertness
+  alongside `--headless`/`--import`/`--probe` — inert knobs stay
+  legal per the parser's precedent).
+- `README.md` — the flag docs + the "Input (phase 4)" section (Δ-AJ:
+  flag docs land with the flags they document).
+- `CONTEXT.md` — this record.
+
+Design decisions, named for the record: (1) the startup line is a NEW
+tracing event, not fields bolted onto "hyprbeat starting" — one grep
+(`input: taps matched by raw code`) reads the whole input posture
+including the Δ-AF values; (2) first-press logs fire once per tap
+SOURCE (Z, X, BTN_LEFT, BTN_RIGHT), and the key line's keysym value is
+layout-dependent BY DESIGN — that is the observation; (3) the
+translation runs in input modes only (probe/latency-test — the two
+modes binding the full input region; the wallpaper keeps
+interactivity=none + empty region, so no events exist to translate and
+passthrough stays 1:1, I-13). One Δ-AA consequence, named: pointer
+frames are now PROCESSED in `--latency-test` mode (previously dropped
+at the probe gate) — the only effect there is the translation feed +
+the first-press button log; the latency report and the keyboard-driven
+`on_latency_tap` are unchanged; (4) cursor-math bounds = the first
+output's logical size, cursor spawning at (0,0) — both inert until d
+and listed in the handoff below; (5) the 0 < sensitivity ≤ 10 range
+is this commit's guard (§6 sets none; zero would pin the cursor,
+mirroring is the invert flags' job).
+
+Not built (stated): `--play`, taps feeding `GameplayCore`, the pause/
+fail lifecycle — commit d; the cursor is maintained but never
+rendered; the Δ-AH exit summary + inert-object warn — commit d; touch/
+tablet (§5's `input.rs` sketch names them — they are not in the
+approved commit-c plan); config-file `[input]` keys — phase 5;
+auto-pause on focus loss — Δ-AK's commit-d half.
+
+Verification in the producing sandbox (fresh fetch; rustc 1.100.0 /
+rustfmt 1.11.0 / clippy 0.1.100 — the reviewer checks on 1.97 and
+their run governs): `cargo build` clean; `cargo clippy --all-targets
+-- -D warnings` clean; `cargo test --lib` = **238 passed, 0 failed**
+(223 baseline + 15 new: input 14, cli 1 — one first-draft expectation
+was wrong against correct code, the default-ON clamp pins an inverted
+delta at 0 rather than −20, and was corrected, the commit-a round-B
+lesson); `cargo fmt` applied THEN `cargo fmt --check` clean as
+delivered. The Δ-AM pin-frame test still renders via lavapipe and
+passes inside the 238. The test-card (`--headless --testcard --size
+1920x1080 --scale 1.25`) and timeline (`--map
+assets/golden/v14-standard.osu --headless`) renders from THIS tree
+hash to sha256 `c118d3b4…` / `b9c9dd65…` — the exact values the
+round-3 record already pinned as byte-identical between pristine
+`30f39f3` and the accepted commit-b tree: (c) adds zero pixel change.
+The sandbox has NO compositor, so the startup/first-press log lines
+were not observed here — their strings are pinned in the delivery text
+and are the reviewer's to observe on the Hyprland box (probe recipe
+included there).
+
+Reviewer-side edits on top of the delivered patch (2026-11-28): the
+sensitivity cap changed from 100 to the approved 10 (plan rev C, fix 7)
+in code, test, README and this record; this section's date corrected
+from 2026-11-29; the §10 row 4 text updated. The producing-sandbox
+results above describe the patch before these edits.
+
+Handoff additions for commit (d) (beyond the failed()-taps note
+above): spawn the cursor centred in the playfield like osu! does;
+rebind `input_bounds` to the played output's PLAYFIELD box (§6: edge
+clamp is a playfield clamp, not a screen clamp); wire `InputEvent`
+taps into `GameplayCore::tap` and the pipeline cursor into the scene;
+land the Δ-AH exit-summary lines.
 
 *End of CONTEXT.md. If you are an AI session reading this: welcome back.
 Check §10, do the next unfinished phase (phase 4), keep the invariants,

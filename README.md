@@ -79,6 +79,16 @@ a phase-1 development guard and will retire when real mode switching lands
                     the desktop once for keyboard focus, then tap keys)
 --probe             CONTEXT.md §14 Q-1/Q-2: check on_demand keyboard focus and
                     relative-pointer deltas on a background-layer surface
+--mouse-sensitivity M  in-play cursor multiplier on pointer deltas (§6 [input]
+                    stand-in; default 1.0; capped at 10.0). The desktop pointer
+                    itself is NEVER scaled — this affects only the in-play cursor
+--invert-horizontal    mirror horizontal deltas for the in-play cursor
+--invert-vertical      mirror vertical deltas for the in-play cursor
+--edge-clamp            clamp the in-play cursor at the playfield edge (default)
+--no-edge-clamp        disable the edge clamp (mutually exclusive with
+                    --edge-clamp)
+--absolute-mouse       cursor follows absolute wl_pointer positions instead
+                    of relative deltas (sensitivity/invert then ignored)
 --fps FPS           idle frame-rate cap [default: 30]
 --timeout SECS      quit after SECS seconds; 0 disables [default: 120]
 --version / --help
@@ -94,8 +104,39 @@ hyprbeat --latency-test --timeout 30                 # tap-to-sound report
 hyprbeat --testcard --timeout 10                     # watch the background
 hyprbeat --headless --scale 1.25 --out /tmp/card.png
 hyprbeat --probe --timeout 8                          # input diagnostics
+hyprbeat --probe --mouse-sensitivity 2 --timeout 8   # input posture logged at startup
 RUST_LOG=hyprbeat=debug hyprbeat --timeout 0          # verbose run
 ```
+
+## Input (phase 4 — the tap layer)
+
+Phase 4's commit (c) lands the input translation layer, deliberately
+observable without gameplay:
+
+- **Tap keys** are matched by RAW evdev keycodes — `44` (KEY_Z) and `45`
+  (KEY_X) — so the mapping is layout-independent: on a QWERTZ layout the
+  same physical keys produce y/x keysyms and still tap. The first press of
+  each tap key logs once per run and prints the keysym it observed, which
+  is exactly how a non-QWERTY layout confirms the raw match is what
+  tapped.
+- **Mouse buttons** BTN_LEFT/BTN_RIGHT also tap; every other button is
+  ignored.
+- The `--mouse-sensitivity` / `--invert-horizontal` / `--invert-vertical` /
+  `--edge-clamp` / `--no-edge-clamp` / `--absolute-mouse` flags are CLI
+  stand-ins for the §6 `[input]` config keys (the config file itself is a
+  phase-5 feature). The cursor math is the fixed order sensitivity → invert
+  → edge clamp on relative deltas; `--absolute-mouse` switches to absolute
+  positions and then ignores sensitivity/invert (they are delta transforms).
+
+Until `--play` lands (commit d) none of this touches gameplay — there is
+no gameplay yet. What the flags DO today: they are parsed, validated
+(rejecting e.g. `--mouse-sensitivity 0` or `--edge-clamp --no-edge-clamp`)
+and logged on one startup line (`input: taps matched by raw code …`), and
+in the input-enabled modes (`--probe`, `--latency-test`) the translation
+pipeline runs — a run with `RUST_LOG=hyprbeat=info` logs the first press
+of each tap key/button. The desktop pointer itself is NEVER scaled by any
+of these knobs — wallpaper/demo-mode pointer passthrough stays 1:1
+(CONTEXT.md I-13).
 
 ## Phase validation (dev machine)
 

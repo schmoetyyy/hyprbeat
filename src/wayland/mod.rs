@@ -13,6 +13,7 @@
 //! base is live, including the D-16 degraded wall clock and its I-12 amber
 //! band. SIGUSR1/SIGUSR2 pause/resume the song (D-33 dev hook).
 
+pub mod input;
 pub mod latency;
 pub mod probe;
 pub mod surface;
@@ -65,6 +66,9 @@ use crate::audio::{self, mixer::SoundEvent};
 use crate::beatmap::load::{LoadedMap, MapSource};
 use crate::cli::Args;
 use crate::render::{self, FrameParams, Gpu, pipeline::Quad, scale};
+use input::{
+    InputConfig, InputEvent, InputObservation, InputPipeline, translate_button, translate_key,
+};
 use probe::ProbeReport;
 use surface::OutputSurface;
 
@@ -198,6 +202,13 @@ pub struct App {
     probe_keyboard: Option<wl_keyboard::WlKeyboard>,
     probe_pointer: Option<wl_pointer::WlPointer>,
     probe_relative: Option<ZwpRelativePointerV1>,
+
+    /// The §6 `[input]` stand-ins (Δ-AF) as parsed from the CLI; the
+    /// config-file keys are a phase-5 feature.
+    input_cfg: InputConfig,
+    /// Translation-pipeline state: the Δ-AH first-press bookkeeping + the
+    /// in-play cursor (the commit-(d) scene reads it; (c) only moves it).
+    input_pipeline: InputPipeline,
 }
 
 impl App {
@@ -232,6 +243,59 @@ impl App {
     /// `--latency-test` tap channel — D-28 lesson: run on an EMPTY workspace)?
     fn input_mode(&self) -> bool {
         self.args.probe || self.args.latency_test
+    }
+
+    /// Cursor-math bounds for the input pipeline: the first output's logical
+    /// size. Commit (d) rebinds this to the played output's playfield box
+    /// (§6's edge clamp is a PLAYFIELD clamp, not a screen clamp); commit (c)
+    /// only needs the math exercised on real event geometry. `(0, 0)` before
+    /// the first configure — the clamp then holds the cursor at the origin,
+    /// which is inert until commit (d) consumes the cursor.
+    fn input_bounds(&self) -> (f64, f64) {
+        self.outputs
+            .first()
+            .map(|s| (s.logical.0 as f64, s.logical.1 as f64))
+            .unwrap_or((0.0, 0.0))
+    }
+
+    /// Feed one translated input event through the pipeline (the pure I-09
+    /// cursor math inside) and hand the observation back for logging.
+    fn feed_input(&mut self, event: InputEvent) -> InputObservation {
+        let bounds = self.input_bounds();
+        self.input_pipeline.feed(event, &self.input_cfg, bounds)
+    }
+
+    /// Δ-AA button taps + Δ-AF absolute positions from one pointer frame.
+    /// Motion here is the ABSOLUTE wl_pointer position (surface coords); the
+    /// relative-delta path arrives through `RelativePointerHandler`
+    /// (zwp_relative_pointer_v1 is focus-bound, Δ-AK).
+    fn translate_pointer_events(&mut self, events: &[PointerEvent]) {
+        for event in events {
+            if self.index_of_surface(&event.surface).is_none() {
+                continue;
+            }
+            match event.kind {
+                PointerEventKind::Press { button, .. } => {
+                    if let Some(tap) = translate_button(button, true)
+                        && let InputObservation::FirstPress(source) = self.feed_input(tap)
+                    {
+                        tracing::info!(?source, button, "input: first press of a tap button");
+                    }
+                }
+                PointerEventKind::Release { button, .. } => {
+                    if let Some(tap) = translate_button(button, false) {
+                        self.feed_input(tap);
+                    }
+                }
+                PointerEventKind::Motion { .. } => {
+                    self.feed_input(InputEvent::AbsoluteMotion {
+                        x: event.position.0,
+                        y: event.position.1,
+                    });
+                }
+                _ => {}
+            }
+        }
     }
 
     fn index_of_surface(&self, surface: &wl_surface::WlSurface) -> Option<usize> {
@@ -1194,6 +1258,20 @@ impl KeyboardHandler for App {
         if self.args.latency_test {
             self.on_latency_tap();
         }
+        // Δ-U (phase-4 commit c): the tap-key translation — raw codes 44/45,
+        // layout-independent. Δ-AH (the commit-c part): the FIRST press of
+        // each tap key logs once, observing the keysym so any layout
+        // (QWERTZ's y/x) can confirm the raw match is what tapped.
+        if let Some(tap) = translate_key(event.raw_code, true)
+            && let InputObservation::FirstPress(source) = self.feed_input(tap)
+        {
+            tracing::info!(
+                ?source,
+                raw_code = event.raw_code,
+                keysym = ?event.keysym,
+                "input: first press of a tap key — keysym observed (raw-code matching is layout-independent)"
+            );
+        }
     }
 
     fn repeat_key(
@@ -1212,8 +1290,14 @@ impl KeyboardHandler for App {
         _qh: &QueueHandle<Self>,
         _keyboard: &wl_keyboard::WlKeyboard,
         _serial: u32,
-        _event: KeyEvent,
+        event: KeyEvent,
     ) {
+        // Δ-U (commit c): releases complete the tap pair; the pipeline
+        // records them (no observation — commit (d) decides whether a hold
+        // means anything).
+        if let Some(tap) = translate_key(event.raw_code, false) {
+            self.feed_input(tap);
+        }
     }
 
     fn update_modifiers(
@@ -1237,6 +1321,12 @@ impl PointerHandler for App {
         _pointer: &wl_pointer::WlPointer,
         events: &[PointerEvent],
     ) {
+        // Phase-4 commit (c): the Δ-AA/Δ-AF translation runs in every input
+        // mode (probe AND --latency-test — both bind the full input region);
+        // the §14 probe REPORT below stays exactly probe-gated, unchanged.
+        if self.input_mode() {
+            self.translate_pointer_events(events);
+        }
         if !self.args.probe {
             return;
         }
@@ -1275,6 +1365,16 @@ impl RelativePointerHandler for App {
         _pointer: &wl_pointer::WlPointer,
         event: RelativeMotionEvent,
     ) {
+        // Phase-4 commit (c): relative deltas feed the in-play cursor math
+        // (the §6 raw_input=true default, Δ-AF; focus-bound per Δ-AK — these
+        // only arrive while a surface holds pointer focus). The probe
+        // counting below stays exactly as it was.
+        if self.input_mode() {
+            self.feed_input(InputEvent::RelativeMotion {
+                dx: event.delta.0,
+                dy: event.delta.1,
+            });
+        }
         if self.args.probe {
             if self.probe_report.relative_motion_events == 0 {
                 tracing::info!("probe: Q-2 first relative motion delta received");
@@ -1449,6 +1549,18 @@ pub fn run(args: Args, map: Option<LoadedMap>) -> Result<(), Error> {
     let timing = build_timing(&args, map.as_ref());
     let timing_ok = matches!(timing, TimingState::Audio(ref e) if !e.clock.is_degraded());
 
+    // Phase-4 commit (c): the §6 [input] stand-ins (Δ-AF) — parsed and
+    // validated in cli::parse, now handed to the translation pipeline.
+    // I-13: these knobs only ever affect the IN-PLAY cursor; the desktop
+    // pointer is never scaled.
+    let input_cfg = InputConfig {
+        mouse_sensitivity: args.mouse_sensitivity,
+        invert_horizontal: args.invert_horizontal,
+        invert_vertical: args.invert_vertical,
+        edge_clamp: args.edge_clamp,
+        absolute_mouse: args.absolute_mouse,
+    };
+
     let mut app = App {
         registry_state: RegistryState::new(&globals),
         compositor_state,
@@ -1478,6 +1590,8 @@ pub fn run(args: Args, map: Option<LoadedMap>) -> Result<(), Error> {
         probe_keyboard: None,
         probe_pointer: None,
         probe_relative: None,
+        input_cfg,
+        input_pipeline: InputPipeline::new(input::Cursor { x: 0.0, y: 0.0 }),
     };
 
     if app.args.probe {
@@ -1497,6 +1611,20 @@ pub fn run(args: Args, map: Option<LoadedMap>) -> Result<(), Error> {
         latency_test = app.args.latency_test,
         map = ?app.map.as_ref().map(|m| m.entry_name.as_str()),
         "hyprbeat starting (phase 3: timeline visualizer on the audio clock)"
+    );
+    // Δ-AH (the commit-c part) + the Δ-AF posture: one startup line carries
+    // the whole input vocabulary — the raw tap codes with the layout note
+    // (Δ-U), the tap buttons (Δ-AA) and the §6 [input] stand-in values, so
+    // a probe run reads the input posture off a single grep.
+    tracing::info!(
+        tap_keys = "KEY_Z(44)/KEY_X(45)",
+        tap_buttons = "BTN_LEFT(0x110)/BTN_RIGHT(0x111)",
+        mouse_sensitivity = app.input_cfg.mouse_sensitivity,
+        invert_horizontal = app.input_cfg.invert_horizontal,
+        invert_vertical = app.input_cfg.invert_vertical,
+        edge_clamp = app.input_cfg.edge_clamp,
+        absolute_mouse = app.input_cfg.absolute_mouse,
+        "input: taps matched by raw code — layout-independent (a QWERTZ layout's y/x keysyms still tap)"
     );
 
     // First roundtrip: output geometry events arrive, OutputHandler fires,
@@ -1671,6 +1799,12 @@ mod tests {
             volume: crate::audio::DEFAULT_VOLUME,
             offset_ms: 0.0,
             buffer_frames: crate::audio::DEFAULT_BUFFER_FRAMES,
+            // Δ-AF stand-ins at their §6 [input] defaults
+            mouse_sensitivity: 1.0,
+            invert_horizontal: false,
+            invert_vertical: false,
+            edge_clamp: true,
+            absolute_mouse: false,
             help: false,
             version: false,
         }

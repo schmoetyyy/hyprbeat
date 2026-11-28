@@ -32,8 +32,8 @@ file arrive in phases 4–8 (see CONTEXT.md §10).
 USAGE:
     hyprbeat [OPTIONS]
 
-OPTIONS (phase-3 dev/diagnostic + import set; clap + config flags land in
-phase 5):
+OPTIONS (phase-3 dev/diagnostic + import set + the phase-4 input
+stand-ins; clap + config flags land in phase 5):
         --import PATH       Import one .osz beatmap archive into the library
                             (§5.2: allowlist filter, set-id routing, hash
                             dedup) and exit — no render, no audio device.
@@ -110,6 +110,23 @@ phase 5):
                             enable input + keyboard_interactivity=on_demand on
                             the background layer, log what the compositor
                             actually delivers, print a PASS/FAIL report
+        --mouse-sensitivity M
+                            In-play cursor multiplier on pointer deltas (§6
+                            [input] stand-in, Δ-AF; default 1.0). I-13: the
+                            desktop pointer is NEVER scaled — this affects
+                            the in-play cursor, consumed by --play (commit
+                            d); until then parsed, validated, logged
+        --invert-horizontal Mirror horizontal deltas for the in-play cursor
+                            [default: off]
+        --invert-vertical   Mirror vertical deltas for the in-play cursor
+                            [default: off]
+        --edge-clamp       Clamp the in-play cursor at the playfield edge
+                            (the §6 default; the explicit form)
+        --no-edge-clamp    Turn the edge clamp off — mutually exclusive with
+                            --edge-clamp
+        --absolute-mouse    The cursor follows absolute wl_pointer positions
+                            instead of relative deltas (§6 raw_input=false;
+                            sensitivity and inversion are then ignored)
         --fps FPS           Idle frame-rate cap [default: 30]
         --timeout SECS      Quit after SECS seconds; 0 disables
                             [default: 120 live, 10 probe]
@@ -129,6 +146,7 @@ EXAMPLES:
     kill -USR1 <pid> / kill -USR2 <pid>                  # pause / resume (D-33)
     hyprbeat --latency-test --timeout 30                 # tap-to-sound report
     hyprbeat --probe --timeout 8                         # Q-1/Q-2 verification
+    hyprbeat --probe --mouse-sensitivity 2 --timeout 8   # input posture logged at startup
 
 Environment: RUST_LOG=hyprbeat=debug for logs, WAYLAND_DEBUG=1 for a protocol
 trace. Docs: https://github.com/... (repo URL set at first publish).
@@ -196,6 +214,27 @@ pub struct Args {
     /// 64-frame quantum — see `audio::DEFAULT_BUFFER_FRAMES` for the
     /// crackle finding and the startup warn.
     pub buffer_frames: u32,
+    /// In-play cursor multiplier on pointer deltas (§6 `[input]
+    /// mouse_sensitivity`, CLI stand-in Δ-AF). 1.0 = native feel. I-13:
+    /// the desktop pointer is NEVER scaled — this affects only the
+    /// in-play cursor, consumed by `--play` (commit d); until then it is
+    /// parsed, validated and logged, and exercised by the input modes'
+    /// cursor math.
+    pub mouse_sensitivity: f64,
+    /// Mirror horizontal deltas for the in-play cursor (§6
+    /// `invert_horizontal`, Δ-AF).
+    pub invert_horizontal: bool,
+    /// Mirror vertical deltas for the in-play cursor (§6
+    /// `invert_vertical`, Δ-AF).
+    pub invert_vertical: bool,
+    /// Clamp the in-play cursor at the bounds edge (§6 `edge_clamp`,
+    /// Δ-AF). Default ON; `--no-edge-clamp` turns it off.
+    pub edge_clamp: bool,
+    /// Cursor follows absolute wl_pointer positions instead of relative
+    /// deltas (§6 `raw_input = false`, Δ-AF). In absolute mode the
+    /// sensitivity and inversion knobs are ignored — they are delta
+    /// transforms.
+    pub absolute_mouse: bool,
     pub help: bool,
     pub version: bool,
 }
@@ -231,6 +270,13 @@ where
     let mut volume = crate::audio::DEFAULT_VOLUME;
     let mut offset_ms = 0.0f64;
     let mut buffer_frames = crate::audio::DEFAULT_BUFFER_FRAMES;
+    let mut mouse_sensitivity = 1.0f64;
+    let mut invert_horizontal = false;
+    let mut invert_vertical = false;
+    let mut edge_clamp = true;
+    let mut absolute_mouse = false;
+    let mut edge_clamp_seen = false;
+    let mut no_edge_clamp_seen = false;
     let mut help = false;
     let mut version = false;
     let mut timeout: Option<Option<Duration>> = None;
@@ -279,6 +325,21 @@ where
             "--buffer" => {
                 buffer_frames = parse_value(&mut it, "--buffer", parse_buffer)?;
             }
+            "--mouse-sensitivity" => {
+                mouse_sensitivity =
+                    parse_value(&mut it, "--mouse-sensitivity", parse_mouse_sensitivity)?;
+            }
+            "--invert-horizontal" => invert_horizontal = true,
+            "--invert-vertical" => invert_vertical = true,
+            "--edge-clamp" => {
+                edge_clamp = true;
+                edge_clamp_seen = true;
+            }
+            "--no-edge-clamp" => {
+                edge_clamp = false;
+                no_edge_clamp_seen = true;
+            }
+            "--absolute-mouse" => absolute_mouse = true,
             "--fps" => {
                 idle_fps = parse_value(&mut it, "--fps", parse_fps)?;
             }
@@ -367,6 +428,15 @@ where
             "--library-root is only meaningful with --import or --set (a --map .osu is loaded directly; song select grows its own library flag in phase 8)".to_owned(),
         );
     }
+    // §6 [input] stand-ins (Δ-AF): the edge clamp defaults ON, so the
+    // explicit pair contradicting itself is an error (every other flag pair
+    // in this parser errors too — no silent last-wins).
+    if edge_clamp_seen && no_edge_clamp_seen {
+        return Err(
+            "--edge-clamp and --no-edge-clamp are mutually exclusive (the §6 default is edge-clamp ON)"
+                .to_owned(),
+        );
+    }
 
     // --timeout: explicit value wins (0 disables); otherwise a mode-dependent
     // safety default (D-24).
@@ -403,6 +473,11 @@ where
         volume,
         offset_ms,
         buffer_frames,
+        mouse_sensitivity,
+        invert_horizontal,
+        invert_vertical,
+        edge_clamp,
+        absolute_mouse,
         help,
         version,
     })
@@ -492,6 +567,28 @@ fn parse_buffer(s: &str) -> Result<u32, String> {
         return Err("buffer must be 0 (device default) or between 16 and 8192 frames".to_owned());
     }
     Ok(n)
+}
+
+/// `--mouse-sensitivity M`: the in-play cursor's delta multiplier (§6
+/// `[input] mouse_sensitivity`; Δ-AF CLI stand-in — the config file is a
+/// phase-5 feature). Finite and strictly positive, capped at 10.0 (the approved
+/// bound) — a
+/// multiplier an order beyond any sane mouse setup is a typo, and zero
+/// would pin the cursor (mirroring is what the invert flags are for).
+fn parse_mouse_sensitivity(s: &str) -> Result<f64, String> {
+    let v: f64 = s.parse().map_err(|_| format!("`{s}` is not a number"))?;
+    if !v.is_finite() {
+        return Err("mouse sensitivity must be a finite number".to_owned());
+    }
+    if v <= 0.0 {
+        return Err(
+            "mouse sensitivity must be positive (mirroring is the invert flags' job)".to_owned(),
+        );
+    }
+    if v > 10.0 {
+        return Err("mouse sensitivity is capped at 10.0".to_owned());
+    }
+    Ok(v)
 }
 
 /// `--timeout SECS`: a non-negative duration in (fractional) seconds; `0`
@@ -652,6 +749,55 @@ mod tests {
         assert!(args(&["--headless", "--no-audio"]).is_err());
         // but --latency-test WITH an --audio file is legal (taps over music)
         assert!(args(&["--latency-test", "--audio", "x.mp3"]).is_ok());
+    }
+
+    #[test]
+    fn input_flags_parse_and_conflict() {
+        // Δ-AF stand-ins: the §6 [input] defaults — sensitivity 1.0, no
+        // inversions, edge clamp ON, relative deltas.
+        let a = args(&[]).unwrap();
+        assert_eq!(a.mouse_sensitivity, 1.0);
+        assert!(!a.invert_horizontal);
+        assert!(!a.invert_vertical);
+        assert!(a.edge_clamp);
+        assert!(!a.absolute_mouse);
+        // every knob parses and carries
+        let a = args(&[
+            "--mouse-sensitivity",
+            "2.5",
+            "--invert-horizontal",
+            "--invert-vertical",
+            "--no-edge-clamp",
+            "--absolute-mouse",
+        ])
+        .unwrap();
+        assert_eq!(a.mouse_sensitivity, 2.5);
+        assert!(a.invert_horizontal);
+        assert!(a.invert_vertical);
+        assert!(!a.edge_clamp);
+        assert!(a.absolute_mouse);
+        // the explicit ON form parses (it is the default anyway)
+        assert!(args(&["--edge-clamp"]).unwrap().edge_clamp);
+        // the pair contradicting itself is an error, not last-wins
+        assert!(args(&["--edge-clamp", "--no-edge-clamp"]).is_err());
+        assert!(args(&["--no-edge-clamp", "--edge-clamp"]).is_err());
+        // sensitivity bounds: non-numeric / missing / zero / negative /
+        // non-finite / over the cap; 10.0 itself and sub-1 multipliers pass
+        assert!(args(&["--mouse-sensitivity"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "abc"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "0"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "-1.5"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "inf"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "nan"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "10.5"]).is_err());
+        assert!(args(&["--mouse-sensitivity", "10"]).is_ok());
+        assert!(args(&["--mouse-sensitivity", "0.25"]).is_ok());
+        // inert knobs stay legal alongside the library/render modes (the
+        // input posture is consumed by live input only — until --play it is
+        // parsed, validated and logged, nothing more)
+        assert!(args(&["--headless", "--mouse-sensitivity", "2"]).is_ok());
+        assert!(args(&["--import", "m.osz", "--invert-horizontal"]).is_ok());
+        assert!(args(&["--probe", "--absolute-mouse", "--timeout", "8"]).is_ok());
     }
 
     #[test]
