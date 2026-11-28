@@ -121,22 +121,22 @@ impl TimelineScene {
         let mut out = Vec::with_capacity(self.events.len() + self.kiai_ranges.len() + 2);
 
         // band background
-        out.push(Quad {
-            pos: [axis_left - BAND_PADDING_PX, cy - half - BAND_PADDING_PX],
-            size: [
+        out.push(Quad::rect(
+            [axis_left - BAND_PADDING_PX, cy - half - BAND_PADDING_PX],
+            [
                 axis_w + 2.0 * BAND_PADDING_PX,
                 2.0 * half + 2.0 * BAND_PADDING_PX,
             ],
-            color: self.band,
-        });
+            self.band,
+        ));
 
         // kiai tints, behind the events
         for &(a, b) in &self.kiai_ranges {
-            out.push(Quad {
-                pos: [x(a), cy - half],
-                size: [x(b) - x(a), 2.0 * half],
-                color: self.kiai,
-            });
+            out.push(Quad::rect(
+                [x(a), cy - half],
+                [x(b) - x(a), 2.0 * half],
+                self.kiai,
+            ));
         }
 
         // events: circles are centered ticks; sliders/spinners are spans
@@ -145,41 +145,41 @@ impl TimelineScene {
         for &(kind, a, b) in &self.events {
             let (xa, xb) = (x(a), x(b));
             match kind {
-                EventKind::Circle => out.push(Quad {
-                    pos: [xa - CIRCLE_TICK_PX * 0.5, cy - half],
-                    size: [CIRCLE_TICK_PX, 2.0 * half],
-                    color: self.circle,
-                }),
+                EventKind::Circle => out.push(Quad::rect(
+                    [xa - CIRCLE_TICK_PX * 0.5, cy - half],
+                    [CIRCLE_TICK_PX, 2.0 * half],
+                    self.circle,
+                )),
                 EventKind::Slider => {
                     let w = (xb - xa).max(MIN_SPAN_PX);
-                    out.push(Quad {
-                        pos: [(xa + xb) * 0.5 - w * 0.5, cy - half],
-                        size: [w, 2.0 * half],
-                        color: self.slider,
-                    });
+                    out.push(Quad::rect(
+                        [(xa + xb) * 0.5 - w * 0.5, cy - half],
+                        [w, 2.0 * half],
+                        self.slider,
+                    ));
                 }
                 EventKind::Spinner => {
                     let h = 2.0 * half * SPINNER_HEIGHT_FRAC;
                     let w = (xb - xa).max(MIN_SPAN_PX);
-                    out.push(Quad {
-                        pos: [(xa + xb) * 0.5 - w * 0.5, cy - h * 0.5],
-                        size: [w, h],
-                        color: self.spinner,
-                    });
+                    out.push(Quad::rect(
+                        [(xa + xb) * 0.5 - w * 0.5, cy - h * 0.5],
+                        [w, h],
+                        self.spinner,
+                    ));
                 }
             }
         }
 
         // playhead, on top, overshooting the band
         let px = x(time_ms);
-        out.push(Quad {
-            pos: [
+        out.push(Quad::rect(
+            [
                 px - PLAYHEAD_WIDTH_PX * 0.5,
                 cy - half - PLAYHEAD_OVERSHOOT_PX,
             ],
-            size: [PLAYHEAD_WIDTH_PX, 2.0 * half + 2.0 * PLAYHEAD_OVERSHOOT_PX],
-            color: self.playhead,
-        });
+            [PLAYHEAD_WIDTH_PX, 2.0 * half + 2.0 * PLAYHEAD_OVERSHOOT_PX],
+            self.playhead,
+        ));
         out
     }
 }

@@ -78,6 +78,29 @@ pub struct Tap {
     pub pos: Option<(f64, f64)>,
 }
 
+/// One recorded judgement (the commit-b round-2 addition, rev B point
+/// 10): WHEN the note was judged (`at_ms` — the tap time for hits, the
+/// `advance` time the miss fired at), WHERE the note sat (osu!px), the
+/// kind, and the hit's signed time error (misses carry `None`). The
+/// render layer reads this to draw the judgement feedback rings driven
+/// by song time — the `note.judgement` field alone cannot say when the
+/// judgement happened, and `ScoreState::hit_errors` alone cannot say
+/// where. Append-only, one entry per judged note, judgement order.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JudgementEvent {
+    /// Song time the judgement happened (ms).
+    pub at_ms: f64,
+    /// The note's position, osu!px.
+    pub x: f64,
+    /// The note's position, osu!px.
+    pub y: f64,
+    /// What the note was judged as.
+    pub judgement: Judgement,
+    /// The hit's signed time error in ms (`tap.at − note.time`);
+    /// `None` for misses (they are deadline firings, not taps).
+    pub hit_error: Option<f64>,
+}
+
 /// HP-drain geometry + the multiplier's drain time (Δ-R/Δ-T).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrainPlan {
@@ -204,6 +227,8 @@ pub struct GameplayCore {
     /// Index of the first unjudged note — notes always resolve in index
     /// order (notelock, module docs), so this is the eligible-target head.
     first_pending: usize,
+    /// Judged notes in judgement order (rev B point 10's feedback rings).
+    judgements: Vec<JudgementEvent>,
     windows: Windows,
     /// Circle radius in osu!px (§7.2 CS formula).
     radius: f64,
@@ -270,6 +295,7 @@ impl GameplayCore {
             last_time_ms: 0.0,
             notes,
             first_pending: 0,
+            judgements: Vec::new(),
             score,
         }
     }
@@ -287,11 +313,18 @@ impl GameplayCore {
             return 0;
         }
         let mut misses = 0;
-        while let Some(note) = self.notes.get(self.first_pending) {
+        while let Some(note) = self.notes.get(self.first_pending).copied() {
             if to_ms - note.time_ms <= self.windows.hit50 {
                 break; // still inside the tap window — not missed yet
             }
             self.notes[self.first_pending].judgement = Some(Judgement::Miss);
+            self.judgements.push(JudgementEvent {
+                at_ms: to_ms,
+                x: note.x,
+                y: note.y,
+                judgement: Judgement::Miss,
+                hit_error: None,
+            });
             self.first_pending += 1;
             self.score.apply(Judgement::Miss);
             misses += 1;
@@ -321,6 +354,13 @@ impl GameplayCore {
         }
         let judgement = judge_delta(delta, &self.windows)?;
         self.notes[idx].judgement = Some(judgement);
+        self.judgements.push(JudgementEvent {
+            at_ms: tap.at_ms,
+            x: note.x,
+            y: note.y,
+            judgement,
+            hit_error: Some(delta),
+        });
         self.first_pending += 1;
         self.score.apply(judgement);
         self.score.record_hit_error(delta);
@@ -331,6 +371,12 @@ impl GameplayCore {
     /// rings from this; tests pin judgements on it).
     pub fn notes(&self) -> &[CircleNote] {
         &self.notes
+    }
+
+    /// Judged notes in judgement order — when/where/kind/error (rev B
+    /// point 10's feedback rings; the commit-b round-2 addition).
+    pub fn judgement_events(&self) -> &[JudgementEvent] {
+        &self.judgements
     }
 
     /// Live score/combo/accuracy/HP state.
@@ -730,5 +776,83 @@ mod tests {
         assert_eq!(c.score().score(), 0.0);
         assert_eq!(c.score().counts(), (0, 1, 1, 0));
         assert!(c.all_judged());
+    }
+
+    /// The judgement-event log (the commit-b round-2 addition, rev B
+    /// point 10): every judged note appends exactly one entry —
+    /// when/where/kind/error — in judgement order. Hits record the tap
+    /// time and the signed error; misses record the `advance` time the
+    /// deadline fired at, the note's position, and `None`. The
+    /// `note.judgement` field alone cannot say WHEN; this log can — the
+    /// feedback rings' animation clock.
+    #[test]
+    fn judgement_events_record_when_where_and_error() {
+        // OD5: windows 50/100/150. A@1000 hit at Δ0, B@2000 missing at
+        // the advance past its deadline (2200 − 2000 = 200 > 150,
+        // strictly past — rev-A point 3).
+        let mut c = core("5", "4", "5", "100,100,1000,1,0\n200,100,2000,1,0");
+        assert!(c.judgement_events().is_empty());
+        assert_eq!(
+            tap_at(&mut c, 1000.0, 100.0, 100.0),
+            Some((0, Judgement::Hit300))
+        );
+        assert_eq!(c.advance(2200.0), 1);
+        assert_eq!(
+            c.judgement_events(),
+            &[
+                JudgementEvent {
+                    at_ms: 1000.0,
+                    x: 100.0,
+                    y: 100.0,
+                    judgement: Judgement::Hit300,
+                    hit_error: Some(0.0),
+                },
+                JudgementEvent {
+                    at_ms: 2200.0,
+                    x: 200.0,
+                    y: 100.0,
+                    judgement: Judgement::Miss,
+                    hit_error: None,
+                },
+            ]
+        );
+
+        // Four notes, taps and misses interleaved: every judged note
+        // lands in the log exactly once, misses carrying `None`.
+        let mut seq = core(
+            "5",
+            "4",
+            "5",
+            "100,100,1000,1,0\n200,100,2000,1,0\n300,100,3000,1,0\n400,100,4000,1,0",
+        );
+        assert_eq!(
+            tap_at(&mut seq, 1000.0, 100.0, 100.0),
+            Some((0, Judgement::Hit300))
+        );
+        assert_eq!(seq.advance(2250.0), 1); // B misses (250 > 150)
+        assert_eq!(
+            tap_at(&mut seq, 3020.0, 300.0, 100.0),
+            Some((2, Judgement::Hit300))
+        );
+        assert_eq!(seq.advance(4200.0), 1); // D misses (200 > 150)
+        let log = seq.judgement_events();
+        assert_eq!(log.len(), 4);
+        assert_eq!(log[2].at_ms, 3020.0);
+        assert_eq!(log[2].hit_error, Some(20.0));
+        assert_eq!(
+            log.iter()
+                .filter(|e| e.judgement == Judgement::Miss)
+                .count(),
+            2
+        );
+        assert!(
+            log.iter()
+                .filter(|e| e.judgement == Judgement::Miss)
+                .all(|e| e.hit_error.is_none())
+        );
+        assert_eq!(
+            log.len(),
+            seq.notes().iter().filter(|n| n.judgement.is_some()).count()
+        );
     }
 }

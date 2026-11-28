@@ -5,7 +5,55 @@
 > completely before writing a single line of code. Decisions recorded here are
 > final unless explicitly marked `[REVISITABLE]`.
 >
-> **Last updated**: 2026-11-27 (phase 4, commit a RE-DELIVERED after review
+> **Last updated**: 2026-11-28 (phase 4, commit b ROUND 3 re-delivered
+> against the FETCHED `30f39f3`: round 2's patch was built on the
+> wrong base — its `src/game/session.rs` hunk carried pre-image
+> `58119c3` (the unformatted commit-a delivery) instead of the pushed
+> `5fa8322`, so the repo was CLONED from
+> `github.com/schmoetyyy/hyprbeat` (not reconstructed), checked out at
+> `30f39f3`, both anchor blobs verified by `git hash-object`
+> (`src/game/session.rs` = `5fa8322…`, `CONTEXT.md` = `3c0162b…`),
+> and round 2 PORTED onto the fetched tree via a 3-way rebase; then
+> the user's five rulings: the false "30f39f3 has 15 pre-existing fmt
+> hunks" claim RETRACTED (pristine 30f39f3 is fmt-clean — the hunks
+> were round 2's own unformatted base; the delivery is now fmt-clean
+> as delivered), clippy's `manual_range_contains` at sprites.rs:214
+> fixed (the `contains` form), combo pips RE-RULED — row 1 counts
+> units (`combo mod 10`), row 2 one pip per ten (from combo 10), at
+> combo 100+ both rows full, NO partial pips, midplay pin combo 7
+> (HUD worst 47 → MAX_INSTANCES bound 3·40+6+2+47 = 175) — and Δ-AM
+> recorded as ACCEPTED by the user on the reviewer's recommendation,
+> with the producing-sandbox's results marked as its own and the
+> reviewer's as theirs; see the phase-4 record. Before that,
+> 2026-11-28 (phase 4, commit b ROUND 2 re-delivered
+> against `30f39f3` after review round C: rev B point 10's judgement
+> feedback rings (hit expand+fade in the judgement colour, miss shrink
+> in hit_miss, song-time driven over a new minimal `JudgementEvent`
+> log in `src/game/session.rs` — the round's one allowed `src/game`
+> change, listed and tested), the centred hit-error bar with the
+> mean-signed-error marker (Δ-AE corrected), the draw order with the
+> EARLIEST pending note on top, combo pips in up to two rows with
+> clearly-visible hollow pips and the sub-10 trailing-partial rule
+> (named in Δ-AE), the MAX_INSTANCES worst case re-stated
+> (3·V + F + 2 + 49 = 177), and re-rendered pin frames showing a fresh
+> 300, a fresh miss, two overlapping notes, hit errors on the bar and
+> combo 2 — rendered, pixel-checked AND vision-checked in the producing
+> sandbox via lavapipe this time; see the phase-4 record. Round 1 was
+> verified by the reviewer — hashes match, fmt/clippy clean, 219
+> tests, both pin frames render, test-card and timeline renders
+> byte-identical, Δ-AM accepted — but returned for the missing rev B
+> point 10 features). Before that, 2026-11-27 (phase 4, commit b
+> DELIVERED against
+> `30f39f3`: the gameplay scene — `render/sprites.rs` + `render/ui.rs`
+> on the extended 48-byte quad instance (rect/disc/ring SDF, Δ-V);
+> approach + judgement rings (Δ-AD), HUD bars/pips (Δ-AE), and Δ-AM
+> named for ruling — the pin stills are written by a unit test, no CLI
+> change; `src/game` untouched; the timeline/test-card/headless
+> behaviour unchanged; the producing sandbox built the real crate —
+> fmt/clippy clean, `cargo test --lib` 219 passed — but has no GPU
+> adapter, so the pin frames were not rendered there; see the
+> phase-4 record for the recipe). Before that, 2026-11-27 (phase 4,
+> commit a RE-DELIVERED after review
 > round B: module lives under `src/game/` per §5 and the module name is
 > `game`; rev-A point 3 boundary enforced — a tap at exactly `t + w50`
 > is a 50 and a miss fires only when `t' − t > w50` strictly, the same
@@ -839,7 +887,7 @@ scoring math (§11 I-09), never in the live game.
 | **1** | Cargo project, layer-shell surface, render loop, frame callbacks | Gradient/textured surface on Hyprland background, `--headless` PNG works, correct at 125% fractional scale | ✅ **DONE (2026-11-12, Hyprland 0.57.1)** — gradient live at 100 % (~27.4 fps @ 30 cap, 165 Hz output); test card sharp at 100 % AND 125 %; headless PNG confirmed; probes on an empty workspace: pointer enter/buttons, relative deltas (4596), sustained keys (65) — Q-1/Q-2/Q-6 PASS (D-28; D-27 superseded). 2 live render bugs fixed en route (D-26, frame-gate mix-up). §3.6 budgets: visible 0.7–1.0 % of one core across all runs (≤ 2 % — PASS), RAM 53 MB engine-only (≤ 150 MB — PASS), cold start ~0.3 s (≤ 2 s — PASS), occluded ≈ visible ≈ 1 % — the "~0 % free pause" is falsified on Hyprland 0.57.1 (D-29/Q-7; callbacks keep flowing under verified true fullscreen); real pause duty → phase 7 mode switch. |
 | **2** | Audio engine: cpal callback, clock, decode cache, mixer, universal offset | Wallpaper animation synced to music; pause/rebase correct; degraded wall-clock path tested | ✅ **DONE (2026-11-12, run 2 at commit 851e68b): dev/validate-phase2.sh = 14/14.** Music sync (user y) and degraded amber band (user y). Q-8 answered: stream `rate=44100 channels=2` — the file's native rate accepted (mono source duplicated to stereo), clock counts the file's samples. §5.2 cache: miss→hit verified, entries under `~/.cache/hyprbeat/decoded/<sha256>.f32` (layout bug fixed en route: `cache_path` had written at the cache root, so the script's wipe never took effect). Pause/rebase: freeze at 1931 ms, final 4933 (expected ≈4931). D-37 live: `buffer=fixed-256`, observed callback period 1.33 ms (was 32 ms device default). §3.6: tap→mixed p50 0.64 / p95 1.27 ms; tap→sound p50 1.98 / p95 2.60 ms (≤ 25 ms — PASS, Q-9 estimate); tap→flash p50 13.31 / p95 35.06 ms. Benches: mix 512-frame stereo 2.15 µs (0.16 % of the 1.33 ms period); clock time_ms 1.75 ns; pause+resume 5.02 ns; resample 10 s stereo 44.1k→48k 30.8 ms (one-shot, off-RT). En-route fixes: D-37/D-38 script greps, E0382 in `build_stream` (D-39), cache layout. Optional spot checks (cold start ≤ 2 s, RSS ≤ 150 MB, CPU ≤ 2 %) closed 2026-11-13 (warm-up run; numbers + caveat in close-out) |
 | **3** | `.osz`/`.osu` parse, golden tests, library index, hash dedup | Map loads; circles+timing visible on timeline (visualizer) | ✅ **DONE (user ruling 2026-11-21 — ≈200 MB RSS accepted over the 150 MB budget; open items stay listed and carried)** — session 1 (2026-11-14): parser (`31e6175`, D-40) + golden corpus (`5c61c05`) landed. Session 2 (2026-11-15): D-41 ruled (REFERENCE, §9) + library index landed (`a579ca1`: XDG dirs I-07, `index.json` D-13 v1, SHA-256 dedup, D-41 reference + dangling repair; serde/serde_json pulled forward per §4) + refactor commit A `24707a1` (`refactor: clippy fixes for rust-version 1.88`: `rust-version` 1.85→1.88 ahead of `zip 9.6`'s MSRV floor + the 10 clippy hits at 1.88 fixed as 8 behavior-preserving rewrites; applied on the dev machine — gates green, 128 tests, Wayland smoke pass) + commit 4 = `.osz` zip import library (`src/beatmap/import.rs` + D-42 replace-on-update in `osz.rs`: allowlist filter, set-id routing, unsubmitted `unsubmitted/<hash8>` dirs, fail-before-write caps — D-43/D-44; `zip 9.6`; committed `f4d1cb7` and PUSHED — dev-machine gates green, 143 tests). Session 3 (2026-11-15): commit 5 = import CLI (`--import PATH`/`--library-root DIR` + `run_cli` + D-38 log/exit contract) + `dev/validate-phase3-import.sh` (22 synthetic checks green in the producing sandbox against a clone of `f4d1cb7`; real-specimen section rides `OSZ_SPECIMEN`, Q-10) + committed fixtures (`dev/fixtures/`, generator committed — user-OK'd at the plan review); D-45 user-ruled ACCEPT (§9). Session 4 (2026-11-16): commit 6 `1192a6e` = D-45 index v2 LANDED (per-set manifests, v1-reads-as-v2, `resolve_set` loader — ahead of the visualizer) + D-37 amended (buffer default 256 → 512: one-machine capture-tap crackle finding, [REVISITABLE]) + mixer callback-size invariance test — dev-machine gates green (fmt/clippy clean, 157 tests, script 25/0/1, bench no regression: mix 512-frame 2.13 µs) + commit 7 = the docs record (CONTEXT.md only). Real-specimen validation RAN: Q-10 CLOSED (set 2536560 — script 30/0/0; synthetic 25/0/1). Next: the timeline visualizer, opened with a DESIGN ROUND (plan → user OK → code; consumes the landed D-45 loader; specimen paths stay outside the repo, I-03) → phase-3 exit validation. Session 5 (2026-11-19): the visualizer LANDED — commit a `d3abcd4` (timeline load, log, exit — the D-45 loader's first consumer; 173 tests), commit b1 `b68652e` (instanced quad pipeline + timeline scene, D-05; 180 tests), commit b2 `e7bf95b` (live + headless wiring: `--audio` override, PlainWall parked / DegradedWall + amber band, Δ-F/Δ-M; 183 tests) — dev-machine gates green at each. Commit c (this docs commit): the §7.3 ×100 correction, the §6 `--map` + D-20 phase-3-CLI-scope updates, the session-5 record + Δ registry, the committed `dev/fixtures/timeline.osz` (Δ-J) + generator change, and `dev/validate-phase3-visualizer.sh` (Δ-G — the synthetic suite + the Q-10 halves behind `OSZ_SPECIMEN`). **Phase-3 exit validation RAN 2026-11-21** — synthetic suite green; real set 1049618: cold start ≈221 ms PASS, peak RSS ≈200 MiB (VmHWM 205088 kB) vs the 150 MB budget, accepted by user ruling; AudioLeadIn live and sync accuracy still unmeasured (session-5 record). |
-| **4** | Hit detection, judgement windows, combo/HP/score, hitsounds; pointer input (`wl_pointer` + `zwp_relative_pointer_v1`, §6 `[input]`) | Fully playable circles-only map; score/Acc/HP live | **IN PROGRESS** — session 1 (2026-11-26): design round closed (plan rev C — rulings Q-A..Q-K + correction rounds). Commit a = the judgement core + unit pins (Δ-P..Δ-T + Δ-AJ — registry in the phase-4 record below), re-delivered 2026-11-27 after review round B (module path `src/game/`, rev-A point 3 boundary, fail latch — see the phase-4 record). Commits b–e pending: render scene, input pipeline + CLI stand-ins, `--play` lifecycle + hitsounds, validation script. |
+| **4** | Hit detection, judgement windows, combo/HP/score, hitsounds; pointer input (`wl_pointer` + `zwp_relative_pointer_v1`, §6 `[input]`) | Fully playable circles-only map; score/Acc/HP live | **IN PROGRESS** — session 1 (2026-11-26): design round closed (plan rev C — rulings Q-A..Q-K + correction rounds). Commit a = the judgement core + unit pins (Δ-P..Δ-T + Δ-AJ — registry in the phase-4 record below), re-delivered 2026-11-27 after review round B (module path `src/game/`, rev-A point 3 boundary, fail latch — see the phase-4 record), then applied and pushed as `30f39f3` on origin/main (dev-machine gates as pasted by the user: `cargo fmt --check` clean, `cargo clippy --all-targets -- -D warnings` clean, `cargo test --lib` 207 passed — recorded there, not claimed elsewhere). Commit b = the gameplay scene (Δ-V/Δ-AD/Δ-AE + the Δ-AM pin mechanism) delivered 2026-11-27 against `30f39f3`; verified by the reviewer (hashes match, fmt/clippy clean, 219 tests, both pin frames render, test-card and timeline renders byte-identical, Δ-AM accepted) but returned for the missing rev B point 10 features — re-delivered as round 2 on 2026-11-28 (judgement feedback rings over a minimal `JudgementEvent` log in `src/game`, the centred hit-error bar + mean marker, earliest-pending-on-top draw order, two-row combo pips with the sub-10 partial rule; pin frames rendered and checked in the sandbox via lavapipe) — see the phase-4 record. Round 3 same day: the round-2 patch had been built on the WRONG base (the unformatted commit-a tree) — re-delivered against the FETCHED clone at `30f39f3` (blob hashes verified) after a 3-way port, with the user's five rulings: the false 15-fmt-hunks claim retracted and the fmt-clean delivery restored, the `manual_range_contains` lint fixed, combo pips re-ruled to units/tens rows (both full at 100+, no partials, midplay pin combo 7, HUD worst 47, MAX_INSTANCES bound 175), and Δ-AM recorded as user-accepted on the reviewer's recommendation with mine-vs-reviewer attribution — see the phase-4 record. Commits c–e pending: input pipeline + CLI stand-ins, `--play` lifecycle + hitsounds, validation script. |
 | **5** | Config system (§6 exactly), presets, hot reload, CLI flags | Edit config.toml live → theme/layout changes without restart | ⬜ |
 | **6** | Sliders (§7.3), spinners, stacking, new-combo colours | A modern tech map plays correctly end-to-end | ⬜ |
 | **7** | Mode switching, autoplay bot, `hyprbeat-ctl` socket, keybind docs | Click desktop → play; focus loss → pause; demo mode visible; socket `0700` + same-uid only | ⬜ |
@@ -1655,13 +1703,14 @@ the whole phase.
 | Δ-AA | wl_pointer buttons as taps: BTN_LEFT/BTN_RIGHT only; all other buttons ignored | approved 2026-11-26 — commit c |
 | Δ-AB | T3 focus-loss auto-pause pulled forward into --play (Q-H) | approved 2026-11-26 — commit d |
 | Δ-AC | Sliders/spinners in --play: inert, not rendered, one warn line with counts (Q-G); visualizer unchanged | approved 2026-11-26 — commit d |
-| Δ-AD | Ring quads (Q-J): approach + judgement rings as ring-shaped SDF quads | approved 2026-11-26 — commit b |
-| Δ-AE | HUD bars/pips stand-ins (Q-I): HP bar, accuracy-distribution bar, score fill vs theoretical max, combo pips; exact values only in the exit-summary log (D-35 posture) | approved 2026-11-26 — commit b |
+| Δ-AD | Ring quads (Q-J): approach + judgement rings as ring-shaped SDF quads — and, from round 2, the judgement-feedback rings (hit ring expanding and fading in the judgement colour, miss ring shrinking in hit_miss) ride the same ring kind, rev B point 10 | approved 2026-11-26 — commit b (feedback rings: round 2, 2026-11-28) |
+| Δ-AE | HUD bars/pips stand-ins (Q-I): HP bar, accuracy-distribution bar, the centred hit-error bar with the mean-signed-error marker (added round 2, rev B point 10), score fill vs theoretical max, combo pips in up to two rows — THE ROUND-3 USER RULING: row 1 counts UNITS (`combo mod 10` — combo 1..9 reads from the pips alone as that many bright unit pips against the hollow slots, the sub-10 rule), row 2 counts TENS (`combo / 10`, drawn only from combo 10), at combo 100+ BOTH rows read full (ten pips — the display saturates; `ui::combo_pips` is the named arithmetic), and NO PARTIAL PIPS (a slot is filled or hollow; the round-2 trailing-partial mechanism is gone); hollow pips in `text_dim` (clearly visible on the dark background); exact values only in the exit-summary log (D-35 posture) | approved 2026-11-26 — commit b; hit-error bar added round 2; pip rows re-ruled by the user round 3 (2026-11-28) |
 | Δ-AF | CLI stand-ins for §6 [input]: --invert-horizontal, --invert-vertical, --edge-clamp/--no-edge-clamp, --absolute-mouse, --mouse-sensitivity (default 1.0, I-13) | approved 2026-11-26 — commit c |
 | Δ-AG | Latency instrumentation reroute: tap→dispatch and tap→photon stamps; phase-2's tap→flash p95 35.06 ms "queue-depth" explanation recorded as hypothesis, not finding | approved 2026-11-26 — commit e |
 | Δ-AH | New log lines: startup tap-keys line (raw 44/45 + layout note), first-press keysym observation, exit summary with mean signed hit error + p50/p95, inert-object warn | approved 2026-11-26 — commits c/d |
 | Δ-AI | dev/validate-phase4-play.sh + synthetic circles-only gameplay fixtures land with the docs/test commit | approved 2026-11-26 — commit e |
 | Δ-AK | Relative motion IS focus-bound (zwp_relative_pointer_v1 shares wl_pointer's focus — protocol XML): auto-pause when the pointer leaves ALL hyprbeat surfaces (moving between our own outputs must NOT pause); NO pointer lock in phase 4 | ruled 2026-11-26 — commits c/d/e |
+| Δ-AM | Phase-4 commit-b pin frames: the synthetic mid-play stills are rendered by a unit test (`render::sprites::tests::pin_frames_render_headless_pngs`) through the production gradient+quad pipeline offscreen, writing `/tmp/hyprbeat-gameplay-pin-{approach,midplay}.png`; no CLI flag, no behaviour change; skips with a printed NOTE where no GPU adapter exists | ACCEPTED 2026-11-28 by the USER, on the reviewer's recommendation. What is verified, and by whom: the REVIEWER's round-C run verified round 1 on `30f39f3` (hashes match, fmt/clippy clean at rustc 1.97, 219 tests, both pin frames render, test-card and timeline renders byte-identical); the PRODUCING SANDBOX's results are its own (rustc 1.100.0: fmt --check clean, clippy clean, 223 tests, both frames rendered via lavapipe and pixel-checked, test-card and timeline renders byte-identical to the base's) — the reviewer's 1.97 run governs |
 
 Commit a (this commit) implements Δ-P, Δ-Q, Δ-R, Δ-S, Δ-T under Δ-AJ's
 per-commit docs discipline: `src/game/{mod,judge,score,session}.rs`
@@ -1699,6 +1748,307 @@ the fail latch (point above) added to the core and exposed as
 (module `game`, this §5 tree). The delivery is not hand-formatted for
 rustfmt — `cargo fmt` runs on the integration side and is recorded in
 the commit message there.
+
+Commit b (2026-11-27, delivered against `30f39f3` — the pushed, applied
+and dev-machine-gated commit a; `cargo fmt` applied integration-side
+there, recorded above) implements Δ-V, Δ-AD and Δ-AE under Δ-AJ's
+per-commit docs discipline, plus one mechanism addition named for ruling
+(Δ-AM). `src/game/` is UNTOUCHED — the commit-a accessors
+(`notes()`, `score()`, `cursor()`, `radius_osupx()`, the judge
+free functions) already cover everything the scene reads; no new
+dependencies. Files:
+
+- `render/pipeline.rs` + `render/quad.wgsl` — the quad instance grows
+  from 32 to 48 bytes: `shape = [kind, inner_fraction, aa_px, unused]`
+  after pos/size/color. Kind 0 (rectangle) short-circuits the fragment
+  shader to the instance color, so the timeline view's pixels are
+  BYTE-IDENTICAL to the phase-3 pipeline (`render/timeline.rs` is a
+  mechanical port to `Quad::rect`); kinds 1/2 are the Δ-V SDF disc and
+  ring coverage models (unit-space SDF over the quad, logical-px feather
+  through the shape word). The WGSL contract is re-pinned by the
+  updated `quad_instance_layout_is_pinned` + the new
+  `quad_shape_constructors_are_pinned` (hand-computed ring fractions).
+- `render/sprites.rs` (new, the §5 tree's name) — `Playfield`: the
+  512×384 letterbox against a logical output with the §6
+  `[layout] playfield_margin` default of 5% (per side — the box fits
+  `logical × (1 − 2·margin)` per axis, uniformly scaled, centred;
+  hand-computed pins for 1920×1080 → scale 2.53125, origin (312, 54),
+  and 1280×1024 → 2.25, (64, 80)); `GameplayScene`: pending circles
+  draw as fill disc + judgement ring + approach ring (outer edge
+  3R → R over the §7.2 preempt, clamped at R past the hit time; the
+  judgement ring's outer edge sits exactly at the position-gate radius)
+  with the §7.2 fade ramp, the cursor as disc + ring on top. Judged
+  notes pop (fade-out animations are phase-8 polish); non-finite song
+  time draws the cursor only (I-08). The MAX_INSTANCES worst-case
+  statement lives here and in pipeline.rs: 3 quads per visible pending
+  circle + 2 cursor + 19 HUD, V bounded by the `[t − preempt, t + w50]`
+  window over the note spacing — 40 circles at the widest (AR0 + OD0,
+  20 notes/s) → a 141-quad upper bound, ≈58× under the 8192 cap;
+  same-time stacks keep hitting the existing warn-once truncation
+  (I-08). Pinned by tests, including the exact worst-case frame.
+- `render/ui.rs` (new, the §5 tree's name) — the Δ-AE HUD stand-ins,
+  bars and pips only (D-35: exact values stay in the exit-summary log):
+  HP bar (miss colour when the fail latch is set), the
+  accuracy-distribution bar (n300/n100/n50/nmiss segments proportional
+  to the judged count), the score fill against the ScoreV1 theoretical
+  max (`theoretical_max_score`, the closed form cross-pinned against
+  score.rs's three-perfect-hits 948), and 10 combo pips at 10 combo
+  each (capped row; exact combo is an exit-summary number). The strip
+  anchors INSIDE the playfield box's top edge. Layout constants are
+  tunable under the timeline-scene precedent (judged on the rendered
+  PNG, accepted 2026-11-19).
+- `render/mod.rs` — module wiring + the phase-4 doc note.
+
+Δ-AM (the mechanism addition, named at the top of the delivery for
+ruling): the pin stills — `render::sprites::tests::
+pin_frames_render_headless_pngs` drives a synthetic seven-circle map
+(OD8/CS4/AR10) to a mid-play state (counts (2,1,1,1), combo 2,
+HP 0.94775 — the tap-order arithmetic is pinned in the test) and
+renders the REAL frame through the production gradient+quad pipeline
+offscreen exactly the way `render::headless` does for the CLI, writing
+`/tmp/hyprbeat-gameplay-pin-approach.png` (t=900, three circles at
+three fade stages, empty bars, hollow pips) and
+`/tmp/hyprbeat-gameplay-pin-midplay.png` (t=1700, mid-play). No CLI
+flag, no behaviour change; where no GPU adapter exists the test skips
+with a printed NOTE (the producing sandbox has none — see below).
+Recipe for a machine with a Vulkan/GLES driver:
+`cargo test --lib render::sprites -- --nocapture` prints the two paths.
+
+Not changed: `cli.rs`, `main.rs`, `render/headless.rs`, `src/wayland/`,
+`src/audio/`, `benches/`, README (Δ-AJ: flag docs land with the flags
+they document — commit b adds none). The visualizer, test-card and
+headless behaviour are unchanged; the phase-1..3 scripts' offline
+gates (fmt/clippy/test) stay green.
+
+Verification in the producing sandbox, against a worktree of the REAL
+crate at `30f39f3` (the three dev libraries the reviewer named —
+libasound2-dev, libxkbcommon-dev, libwayland-dev — were unpacked into a
+user-local sysroot, no root: `PKG_CONFIG_PATH` build; toolchain rustc
+1.100.0, all features stable since 1.88): `cargo build` clean, `cargo
+fmt` applied THEN `cargo fmt --check` clean (this delivery IS formatted
+— per the reviewer's instruction, unlike commit a), `cargo clippy
+--all-targets -- -D warnings` clean, `cargo test --lib` = **219 passed,
+0 failed** (207 baseline + 12 new: pipeline 1 net — the layout pin
+updated in place plus the new shape-constructor pin — sprites 5, ui 6).
+`naga-cli 30.0.1` (the exact locked naga) validates both shaders. The
+sandbox has NO GPU adapter (`--headless --testcard` fails with "no
+suitable GPU adapter found") — the pin frames were NOT rendered or seen
+in the producing environment; their geometry, colours, counts and
+ordering are pinned by the unit tests above, and the frames themselves
+are the reviewer's to render with the recipe.
+
+Commit b, review round 2 (2026-11-28, re-delivered against
+`30f39f3`): round 1 was verified by the reviewer (hashes match,
+fmt/clippy clean, 219 tests, both pin frames render, test-card and
+timeline renders byte-identical, Δ-AM accepted) but returned for the
+missing rev B point 10 features. Round 2 delivers them:
+
+- **Judgement feedback rings** (rev B point 10, Δ-AD's mechanism): a
+  hit ring's outer edge EXPANDS from the note radius to 2× it over 300
+  ms of SONG time (constant thickness, alpha fading to 0) in the
+  judgement's colour (`hit_300`/`hit_100`/`hit_50`); a miss ring
+  SHRINKS uniformly (outer edge AND thickness) onto the note's centre
+  in `hit_miss`. Driven purely by song time — the age of each event —
+  never wall time. They paint at the BOTTOM of the field (under every
+  pending note), then the pending notes, then the cursor.
+- **The `src/game` change (the round's one allowed, listed and
+  tested)**: `game::session` grows a `JudgementEvent` log —
+  `at_ms`/`x`/`y`/`judgement`/`hit_error` per judged note, appended
+  by `tap()` (hits: the tap time and the signed delta) and `advance()`
+  (misses: the advance time, `hit_error: None`) in judgement order,
+  exposed as `GameplayCore::judgement_events()`. The note's
+  `judgement` field cannot say WHEN a judgement happened; the
+  feedback rings need exactly that. No other `src/game` byte changes;
+  `score.rs`, `judge.rs` and `mod.rs` untouched. Pinned by
+  `judgement_events_record_when_where_and_error` (exact struct
+  contents, miss/hit shapes, one entry per judged note).
+- **Draw order (the reviewer's point 3)**: pending notes paint LATER
+  notes first, so the EARLIEST pending note paints LAST — on top
+  wherever circles overlap. Pinned by
+  `draw_order_earliest_pending_note_on_top` (two overlapping notes,
+  plus the feedback-below/notes-above/cursor-top ordering) and by the
+  reworked `visibility_order_and_fade_pins` (the midplay pin frame's
+  P/Q pair also demonstrates it: P's judgement ring visibly overlays
+  Q's fill in the rendered PNG).
+- **The centred hit-error bar with the mean-signed-error marker**
+  (rev B point 10; the Δ-AE correction): the strip centre is the
+  zero-error instant, `±w50` maps to the bar's ends (OD-scaled via
+  `Hud::quads`'s new `w50_ms` parameter); one tick per hit among the
+  NEWEST 16 recorded errors (a bounded window — tunable, osu!-like
+  recency), and the mean marker over ALL hits (the exit summary's
+  calibration figure) in the accent colour, taller than the ticks so
+  it cannot be mistaken for one. Pinned by
+  `hit_error_bar_window_and_scale_pins` (hand-computed tick/marker
+  positions, the 16-tick window, ±w50 edge clamping) and
+  `hud_strip_geometry_pins`.
+- **Combo pips, up to two rows** (rev B): row 0 counts tens (pip `i`
+  full at combo ≥ 10·(i+1)), row 1 — drawn only from combo 100 —
+  counts hundreds the same way; the rows cap at 10 full slots (the
+  exact combo stays the exit summary's number, D-35). Hollow pips are
+  `text_dim` at alpha 0.85 — `panel` was invisible on the dark
+  gradient behind the playfield (round 2's visibility fix; pixel-
+  verified: (127,127,158) against a (26,23,42) background). **Combo
+  1..9 shows by the trailing partial pip**: the slot at
+  `floor(combo/scale)` fills its left `(combo mod scale)/scale`
+  fraction — combo 2 paints 0.2 of slot 0. Named in the Δ-AE row.
+  Pinned by `pip_rows_and_partial_pips` (sub-10, 27, 107, the 1000
+  cap).
+- **MAX_INSTANCES worst case re-stated**: 3·V + F + 2 scene quads +
+  49 HUD worst — V ≤ 40 (the AR0/OD0 2000 ms visible-pending window at
+  20 notes/s), F ≤ 6 (the 300 ms feedback window at the same
+  density) → **177** quads, ≈46× under the 8192 cap; same-time stacks
+  keep hitting the warn-once truncation (I-08). The statement lives
+  in `sprites::worst_case_quads` and pipeline.rs's `MAX_INSTANCES`
+  doc; pinned by `worst_case_frame_stays_under_max_instances`
+  (40-circle frame = 122 scene + 15 fresh HUD = 137 actual, bound
+  177).
+- **The pin frames re-rendered** (Δ-AM, accepted): an ELEVEN-circle
+  map (A/B/C/D/E/F/M/N1/N2/P/Q — P@2300 (350,80) and Q@2450
+  (365,92) sit 19.2 osu!px apart: the overlapping pair; M@2000
+  misses inside N1@2100's tap at 2130, N2@2200 hits at 2210). Frame
+  1 (t=900): three circles at three fade stages, empty bars, hollow
+  pips. Frame 2 (t=2250): N2's fresh 300 (age 40) AND N1's (age 120)
+  expanding in cyan, M's fresh miss (age 120) shrinking in red, P/Q
+  overlapping with P on top, seven hit-error ticks + the mean marker
+  on the bar, and combo 2 → slot 0's 0.2 partial fill. The state is
+  hand-pinned: counts (5,1,1,2), combo 2, HP 0.985, score 1698,
+  mean error 200/7. THE PRODUCING SANDBOX RENDERED THEM THIS TIME:
+  a user-local mesa lavapipe (software Vulkan) .deb satisfied the
+  wgpu adapter, the frames were pixel-checked (every element above
+  sampled and confirmed at its computed coordinate/colour) and
+  inspected with a vision model (the layout reads correctly: bars,
+  ticks + taller marker, visible pips with the brighter partial
+  sliver, the red miss ring, the cyan expanding rings, the overlap
+  cluster, no stray text, no layout defects). The `cargo test --lib
+  render::sprites -- --nocapture` recipe still prints the two paths;
+  without a GPU adapter the test still skips with the NOTE.
+- **Not built from rev B point 10 / Δ-AD / Δ-AE** (stated for the
+  record): the judged note's OWN circle+rings do not dissolve (a
+  pop — phase-8 polish); no hit flash/lighting on the field; no
+  combo bursts; the error ticks do not fade by age (the last-16
+  window replaces a time window — tunable); error ticks are
+  monochrome `text` (not per-judgement-coloured — the mean marker is
+  the distinct one); row 1 of the pips does not appear before
+  combo 100 and both rows cap at 1000 combo; no HUD text of any kind
+  (D-35 stands).
+
+Not changed beyond the above: `quad.wgsl` and the pipeline's WGSL
+contract (the feedback rings reuse `Quad::ring` — zero shader
+changes), `cli.rs`, `main.rs`, `render/headless.rs`, `src/wayland/`,
+`src/audio/`, `benches/`, README. The visualizer, test-card and
+headless behaviour are unchanged; the timeline port keeps its
+byte-identical pixels; the phase-1..3 scripts' offline gates stay
+green.
+
+Verification in the producing sandbox (fresh toolchain install this
+session — rustc 1.100.0 via rustup, the three dev libraries
+libasound2-dev/libxkbcommon-dev/libwayland-dev unpacked user-locally,
+PKG_CONFIG_PATH build): `cargo build` clean; `cargo clippy
+--all-targets -- -D warnings` clean; `cargo test --lib` = **223
+passed, 0 failed** (219 round-1 + 4 net new: session 1, sprites +2,
+ui +1 net — `pip_fill_boundaries` folded into the wider
+`pip_rows_and_partial_pips`). `cargo fmt --check` — round 2's fmt claim
+about the base tree was FALSE and is RETRACTED by the round-3
+record below: round 2 was built on the unformatted commit-a tree,
+and pristine 30f39f3 is fmt-clean. No
+shader changed, so no naga re-validation was needed (round 1's
+naga-cli 30.0.1 validation of both shaders covers the unchanged
+WGSL). The pin frames WERE rendered here (lavapipe) and both
+pixel-checked and vision-checked as above.
+
+Commit b, review round 3 (2026-11-28, re-delivered against the
+FETCHED `30f39f3`): the user ruled the round-2 patch was built on the
+wrong base — its `src/game/session.rs` hunk carried pre-image
+`58119c3` (the unformatted commit-a delivery) instead of the pushed
+blob `5fa8322` — and ordered the repo cloned, NOT reconstructed:
+`git clone https://github.com/schmoetyyy/hyprbeat`, `git checkout
+30f39f3`, both anchor blobs re-verified with `git hash-object`
+(`src/game/session.rs` = `5fa8322…`, `CONTEXT.md` = `3c0162b…`).
+Round 2 was rebuilt inside that clone for the port (af45b20 + the
+accepted commit-a patch reproduces the `58119c3` tree exactly; the
+round-2 patch on top reproduces every round-2 result blob), then
+PORTED onto `30f39f3` by a git rebase (a true 3-way port, zero
+conflicts — the ported `session.rs` sits on the formatted base,
+the only carried edit being the `.copied()` borrow fix). Then the
+user's five rulings, in their order:
+
+1. **Base**: the port above; this patch diffs the fetched tree and
+   nothing else (the untouched base files — `score.rs`, `judge.rs`,
+   `mod.rs`, `cli.rs`, `main.rs`, `headless.rs`, wayland, audio —
+   are byte-identical to `30f39f3` in the delivery).
+2. **The retraction**: round 2's claim that the base tree
+   itself carried 15 fmt hunks in `src/game/{mod,score,session}.rs`
+   (and that its own code added zero new fmt diffs) was FALSE and
+   is removed from this record and the commit message. Pristine `30f39f3` is
+   fmt-clean — verified FIRST in the producing sandbox before any
+   change (`cargo fmt --check` clean, rustfmt 1.11.0/rustc 1.100.0)
+   and independently by the reviewer's round-C verification (their
+   rustc 1.97). The 15 hunks were round 2's own unformatted base
+   bleeding through, not base defects. Round 3 is fmt-clean AS
+   DELIVERED (sandbox rustfmt 1.11.0; the reviewer's 1.97 governs).
+3. **clippy**: the `manual_range_contains` failure at
+   `src/render/sprites.rs:214` (the feedback-age guard `age < 0.0
+   || age >= FEEDBACK_MS` — rustc 1.97's lint; the sandbox's clippy
+   1.100.0 does not fire it) is now the `contains` form
+   `!(0.0..FEEDBACK_MS).contains(&age)`, immune under every version.
+4. **Combo pips, the user's ruling**: row 1 = one pip per combo
+   UNIT (`combo mod 10`), row 2 = one pip per TEN (`combo / 10`,
+   drawn only from combo 10); at combo 100+ BOTH rows show full
+   (ten pips — the display saturates); NO partial pips — a slot is
+   filled or hollow. The round-2 trailing-partial mechanism and its
+   test are GONE (`pip_rows_and_partial_pips` →
+   `pip_rows_follow_the_units_tens_ruling`, with `ui::combo_pips`
+   as the named arithmetic; combo 0/7/9/10/23/99/100/137/1000
+   pinned). Sub-10 combo reads from the pips alone: combo 7 = seven
+   bright unit pips against three hollow slots. The midplay pin
+   frame uses COMBO 7. HUD worst case: two rows × 10 slots = 20 pip
+   quads → 47 (was 49); the MAX_INSTANCES worst case is
+   `3·40 + 6 + 2 + 47 = 175` (was 177), 8192/175 ≈ 46.8×.
+5. **Δ-AM**: recorded as ACCEPTED by the user on the reviewer's
+   recommendation — the registry row above now separates what the
+   reviewer verified (round 1 on 30f39f3 at rustc 1.97) from what
+   the producing sandbox ran (rustc 1.100.0).
+
+Round 3 also re-rendered and re-checked the demanded pin content:
+the pin map grew to SIXTEEN circles (the early run A..F, the idle
+miss M, the seven-note burst b1..b7 with judgements
+50/50/100/100/300/300/300 — the whole feedback-ring palette — and
+the pending P/Q overlap pair). The midplay drive is hand-pinned:
+counts (5,3,2,4) of 14 judged, combo 7, HP 0.8547 (misses
+−0.10 × C/E/F/M + the burst's gains against the 5e-6·5·ms drain),
+score 2524 (M = 4, C = combo_before − 1), ten hit errors with mean
+35.8. Frame 2 (t=2250) shows b7's fresh 300 (age 28), F's and M's
+fresh miss rings (age 220 — combo 7 and a fresh miss compress
+eight judgements into the 300 ms feedback window; the ruling chose
+combo 7), the P/Q overlap, ten hit-error ticks + the mean marker,
+and combo 7's single pip row. Frame 1 (t=900) is byte-identical to
+round 2's delivery (sha256 `e4473686…` — combo 0 renders the same
+hollow row under both pip rules; the only frame whose pixels the
+ruling changed is the midplay one).
+
+Round-3 verification in the producing sandbox (rustc 1.100.0 /
+rustfmt 1.11.0 / clippy 1.100.0 — the reviewer checks on 1.97 and
+their run governs; pristine `30f39f3` was fmt-check-verified clean
+BEFORE any work): `cargo build` clean; `cargo fmt --check` clean
+AS DELIVERED; `cargo clippy --all-targets -- -D warnings` clean;
+`cargo test --lib` = **223 passed, 0 failed** (the round-2 test set
+with the pip test reworked in place). Both pin frames RENDERED
+here via lavapipe and pixel-checked at 23 hand-computed samples
+(the seven filled + three hollow unit pips with no second row,
+b7's cyan fresh-300 ring at (94,218,234), F/M's red miss rings,
+the P/Q fills, the tick row with the taller accent mean marker,
+the 0.8547 HP fill). The test-card render (`--headless --testcard
+--size 1920x1080 --scale 1.25`) and the timeline render (`--map
+assets/golden/v14-standard.osu --headless`) are BYTE-IDENTICAL
+between pristine `30f39f3` and this tree in this sandbox
+(sha256 `c118d3b4…` / `b9c9dd65…` on both sides). No shader
+changed, so round 1's naga-cli 30.0.1 validation still covers the
+WGSL bytes.
+
+Handoff note for commit (d) (ruled by the reviewer, 2026-11-27, NOT
+for this commit): after a fail the core still counts taps and hit
+errors, so the play layer must stop sending taps once `failed()` is
+true — including when the drain inside that same `tap()` caused it.
 
 *End of CONTEXT.md. If you are an AI session reading this: welcome back.
 Check §10, do the next unfinished phase (phase 4), keep the invariants,

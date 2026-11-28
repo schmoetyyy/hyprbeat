@@ -5,13 +5,21 @@
 //! theme-corner colors and can overlay the scale test card. Phase 3
 //! (visualizer commit b) adds the second half of D-05: the [`Renderer`]
 //! owns the instanced-quad pipeline (`render::pipeline`) and draws the
-//! timeline view's [`Quad`]s on top of the gradient. The
-//! `Gpu`/`Renderer` split and the uniform discipline stay.
+//! timeline view's [`Quad`]s on top of the gradient. Phase 4 (commit b)
+//! keeps that pipeline atlas-free (Δ-V) but grows the quad instance with
+//! a SHAPE word — solid rectangles, SDF discs and SDF rings — and adds
+//! the gameplay scene modules: `render::sprites` (circles, approach and
+//! judgement rings, the cursor; the letterboxed 512×384 playfield) and
+//! `render::ui` (the HUD bars/pips, Δ-AE). The `Gpu`/`Renderer` split
+//! and the uniform discipline stay; no live gameplay wiring lands before
+//! `--play` (commit d).
 
 pub mod headless;
 pub mod pipeline;
 pub mod scale;
+pub mod sprites;
 pub mod timeline;
+pub mod ui;
 
 use crate::Error;
 use crate::config::theme::{self, Color};
